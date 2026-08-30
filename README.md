@@ -8,6 +8,7 @@ RAG を段階的に理解するための小さな Go + PostgreSQL(pgvector) + Do
 |---|---|
 | [`retrieve-only`](./retrieve-only) | AI なし。Markdown を pgvector に入れて検索する Retrieve 専用サンプル |
 | [`full-rag-ollama`](./full-rag-ollama) | Ollama を使い、Retrieve → Augment → Generate まで行う full RAG サンプル |
+| [`multi-source-retrieve`](./multi-source-retrieve) | AI なし。Slack / Notion / GitHub / ローカル Markdown を横断検索する Retrieve 専用サンプル(設計中) |
 
 ## 全体像
 
