@@ -1,7 +1,0 @@
-config {
-  type: "declaration",
-  database: dataform.projectConfig.vars.project_id,
-  schema: dataform.projectConfig.vars.raw_dataset,
-  name: "slack_events",
-  description: "Pub/Sub の BigQuery サブスクリプションが書き込む生イベント。Terraform 管理。"
-}

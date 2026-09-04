@@ -1,7 +1,0 @@
-config {
-  type: "declaration",
-  database: dataform.projectConfig.vars.project_id,
-  schema: dataform.projectConfig.vars.meta_dataset,
-  name: "channel_allowlist",
-  description: "取り込み対象チャンネル。ここに無いチャンネルは knowledge 層に入らない。"
-}

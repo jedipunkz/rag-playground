@@ -1,7 +1,0 @@
-config {
-  type: "declaration",
-  database: dataform.projectConfig.vars.project_id,
-  schema: dataform.projectConfig.vars.meta_dataset,
-  name: "machine_facts",
-  description: "IaC / CMDB 等から同期した機械的な一次情報。claim の検証アンカー。"
-}
