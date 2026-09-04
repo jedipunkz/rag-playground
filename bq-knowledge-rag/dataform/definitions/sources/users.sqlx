@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: dataform.projectConfig.vars.project_id,
+  schema: dataform.projectConfig.vars.meta_dataset,
+  name: "users",
+  description: "発言者のメタ情報。権威スコアの算出に使う。"
+}

@@ -1,0 +1,50 @@
+config {
+  type: "operations",
+  schema: dataform.projectConfig.vars.knowledge_dataset,
+  name: "bootstrap",
+  tags: ["daily"],
+  hasOutput: false,
+  description: "リモートモデルとベクトルインデックスを冪等に用意する。テーブル本体（DDL）は Terraform 管理。"
+}
+
+-- claim 抽出に使うリモートモデル。
+-- AI.GENERATE_TABLE は connection_id 直指定ではなく MODEL を要求するため、ここで作る。
+CREATE MODEL IF NOT EXISTS
+  `${dataform.projectConfig.vars.project_id}.${dataform.projectConfig.vars.stg_dataset}.gemini_extractor`
+REMOTE WITH CONNECTION
+  `${dataform.projectConfig.vars.project_id}.${dataform.projectConfig.vars.vertex_connection}`
+OPTIONS (endpoint = '${dataform.projectConfig.vars.gemini_endpoint}');
+
+---
+
+/*
+ * ベクトルインデックス。
+ *
+ * Dataform の type:"table" は毎回 CREATE OR REPLACE TABLE を発行してインデックスを
+ * 消してしまうため、claims は Terraform が作った器に対して MERGE / UPDATE するだけにし、
+ * インデックスはここで一度だけ作る。
+ *
+ * 注意:
+ *  - テーブルが 10 MB 未満のあいだはインデックスが作られない（作成自体は成功する）。
+ *    ただし VECTOR_SEARCH は未インデックス行も取りこぼさずブルートフォースで走るため、
+ *    小規模なうちは無くても正しく動く。
+ *  - STORING に検索時に参照する列を入れておくとベーステーブルとの join を避けられる。
+ *  - 埋め込みモデル（次元数）を変えた場合はインデックスの作り直しが必要。
+ *  - 単発クエリ主体の RAG 用途では IVF が向く。大量のクエリをバッチで投げる用途なら
+ *    TREE_AH を検討する。
+ */
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM `${dataform.projectConfig.vars.project_id}.${dataform.projectConfig.vars.knowledge_dataset}.INFORMATION_SCHEMA.VECTOR_INDEXES`
+    WHERE table_name = 'claims' AND index_name = 'claims_embedding_idx'
+  ) THEN
+    CREATE VECTOR INDEX claims_embedding_idx
+    ON `${dataform.projectConfig.vars.project_id}.${dataform.projectConfig.vars.knowledge_dataset}.claims`(embedding)
+    STORING (
+      claim_id, subject, predicate, object, scope, text,
+      status, confidence, verified_by, visibility, observed_at, source_url
+    )
+    OPTIONS (index_type = 'IVF', distance_type = 'COSINE');
+  END IF;
+END;

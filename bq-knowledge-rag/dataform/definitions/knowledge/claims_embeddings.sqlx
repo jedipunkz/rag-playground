@@ -1,0 +1,50 @@
+config {
+  type: "operations",
+  schema: dataform.projectConfig.vars.knowledge_dataset,
+  name: "claims_embeddings",
+  tags: ["daily"],
+  dependencies: ["claims_verify"],
+  hasOutput: false,
+  description: "text が新規または変更された claim の埋め込みを生成する。失敗行は次回実行で再試行される。"
+}
+
+/*
+ * 埋め込みの生成も AI 関数なので、抽出と同じ「部分失敗する」前提で組む。
+ *   - 1 回の処理量を embed_batch_size で固定
+ *   - 成功した行だけ embedding_hash を更新する
+ *     -> 失敗行はハッシュが古いままなので次回自動的に再試行される
+ *
+ * BigQuery の autonomous embedding generation（GENERATED ALWAYS AS + AI.EMBED、
+ * asynchronous = TRUE）を使えばこのノード自体が不要になるが、
+ * 執筆時点で Preview かつ既存テーブルへの列追加に未対応のため、
+ * ここでは GA の関数だけで完結させている。
+ */
+UPDATE ${ref("claims")} AS T
+SET
+  embedding        = IF(COALESCE(S.emb.status, '') = '', S.emb.result, T.embedding),
+  embedding_hash   = IF(COALESCE(S.emb.status, '') = '', S.text_hash, T.embedding_hash),
+  embedding_status = S.emb.status,
+  updated_at       = CURRENT_TIMESTAMP()
+FROM (
+  SELECT
+    claim_id,
+    text_hash,
+    AI.EMBED(
+      text,
+      connection_id => '${dataform.projectConfig.vars.vertex_connection}',
+      endpoint      => '${dataform.projectConfig.vars.embedding_endpoint}'
+    ) AS emb
+  FROM (
+    SELECT
+      claim_id,
+      text,
+      TO_HEX(MD5(text)) AS text_hash
+    FROM ${ref("claims")}
+    WHERE text IS NOT NULL
+      AND (embedding_hash IS NULL OR embedding_hash != TO_HEX(MD5(text)))
+    -- 新しいものから埋める。取りこぼしは次回実行で回収される。
+    ORDER BY updated_at DESC
+    LIMIT ${dataform.projectConfig.vars.embed_batch_size}
+  )
+) AS S
+WHERE T.claim_id = S.claim_id

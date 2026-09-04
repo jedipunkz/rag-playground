@@ -1,0 +1,28 @@
+project_id = "my-project"
+region     = "us-central1"
+
+# BigQuery データセットのロケーション。Vertex AI 接続と揃える。
+bq_location = "US"
+
+# 複数環境を 1 プロジェクトに同居させる場合に接頭辞を付ける（例: "dev_"）。
+dataset_prefix = ""
+
+gemini_endpoint      = "gemini-2.5-flash"
+embedding_endpoint   = "text-embedding-005"
+embedding_dimensions = 768
+
+# 1 回の実行で LLM に投げる量。RESOURCE_EXHAUSTED が出るなら下げる。
+extract_batch_size = 500
+embed_batch_size   = 1000
+
+# Dataform が参照する Git リモート
+dataform_git_remote_url           = "https://github.com/my-org/rag-playground.git"
+dataform_git_default_branch       = "main"
+dataform_git_token_secret_version = "projects/my-project/secrets/dataform-git-token/versions/latest"
+dataform_workspace_subdirectory   = "bq-knowledge-rag/dataform"
+
+compile_cron       = "0 1 * * *"
+run_cron           = "30 2 * * *"
+schedule_time_zone = "Asia/Tokyo"
+
+alert_email = "sre@example.com"

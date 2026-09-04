@@ -8,6 +8,7 @@ RAG を段階的に理解するための小さな Go + PostgreSQL(pgvector) + Do
 |---|---|
 | [`retrieve-only`](./retrieve-only) | AI なし。Markdown を pgvector に入れて検索する Retrieve 専用サンプル |
 | [`full-rag-ollama`](./full-rag-ollama) | Ollama を使い、Retrieve → Augment → Generate まで行う full RAG サンプル |
+| [`bq-knowledge-rag`](./bq-knowledge-rag) | Slack の会話を BigQuery で claim 化し、検証済みの情報だけを RAG 検索対象にする Terraform + Dataform 構成 |
 
 ## 全体像
 

@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: dataform.projectConfig.vars.project_id,
+  schema: dataform.projectConfig.vars.knowledge_dataset,
+  name: "review_queue",
+  description: "人間承認ループのキュー。"
+}

@@ -1,0 +1,51 @@
+config {
+  type: "operations",
+  schema: dataform.projectConfig.vars.knowledge_dataset,
+  name: "review_queue_refresh",
+  tags: ["daily"],
+  dependencies: ["claims_embeddings"],
+  hasOutput: false,
+  description: "人間に確認を求める claim を洗い出してキューを作り直す。承認 bot はこのテーブルを読む。"
+}
+
+/*
+ * 全件レビューは必ず破綻するので、確認を求めるのは以下だけに絞る:
+ *   new          … 新規に現れた未検証の claim
+ *   changed      … 値が変わった claim（何が何に変わったかを prev_object で示す）
+ *   disputed     … 機械的一次情報と矛盾している claim
+ *   ttl_expired  … 長期間再確認されていない claim
+ *
+ * machine で検証済みのものは人間に聞かない（人間より確かなため）。
+ */
+TRUNCATE TABLE ${ref("review_queue")};
+
+---
+
+INSERT INTO ${ref("review_queue")}
+  (claim_id, reason, subject, predicate, object, prev_object, source_url, queued_at)
+SELECT
+  claim_id,
+  reason,
+  subject,
+  predicate,
+  object,
+  prev_object,
+  source_url,
+  CURRENT_TIMESTAMP() AS queued_at
+FROM (
+  SELECT
+    c.*,
+    CASE
+      WHEN c.status = 'disputed' THEN 'disputed'
+      WHEN c.prev_object IS NOT NULL AND c.verified_by = 'none' THEN 'changed'
+      WHEN c.reviewed_at IS NULL AND c.verified_by = 'none' THEN 'new'
+      WHEN c.status = 'active'
+           AND COALESCE(c.reviewed_at, c.first_seen_at)
+               < TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${dataform.projectConfig.vars.claim_ttl_days} DAY)
+        THEN 'ttl_expired'
+      ELSE NULL
+    END AS reason
+  FROM ${ref("claims")} AS c
+  WHERE c.verified_by != 'machine'
+)
+WHERE reason IS NOT NULL
